@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elastic Stack Monitoring — Login</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="alternate icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=13" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #0d1117;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Animated gradient background */
+    .bg-gradient {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(135deg, #0d1117 0%, #161b2e 40%, #1a1a3e 70%, #0d1525 100%);
+      z-index: 0;
+    }
+
+    /* Floating orbs */
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.35;
+      z-index: 1;
+      animation: float 8s ease-in-out infinite;
+    }
+    .orb-1 {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, #5297ff 0%, transparent 70%);
+      top: -100px; left: -100px;
+      animation-delay: 0s;
+    }
+    .orb-2 {
+      width: 350px; height: 350px;
+      background: radial-gradient(circle, #6e40c9 0%, transparent 70%);
+      bottom: -80px; right: -80px;
+      animation-delay: 2s;
+    }
+    .orb-3 {
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, #00d4aa 0%, transparent 70%);
+      top: 50%; right: 20%;
+      animation-delay: 4s;
+      opacity: 0.2;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0) translateX(0); }
+      50% { transform: translateY(-30px) translateX(20px); }
+    }
+
+    /* Grid overlay */
+    .grid-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image:
+        linear-gradient(rgba(82, 151, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(82, 151, 255, 0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      z-index: 2;
+    }
+
+    /* Login card */
+    .login-wrapper {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      animation: fadeInUp 0.6s ease-out;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .login-card {
+      background: rgba(22, 27, 46, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(82, 151, 255, 0.2);
+      border-radius: 20px;
+      padding: 48px 40px;
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Top accent line */
+    .login-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #5297ff, #6e40c9, #00d4aa, #5297ff);
+      background-size: 200% 100%;
+      animation: shimmer 3s linear infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Logo */
+    .logo {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .logo-icon {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 16px;
+      background: linear-gradient(135deg, #5297ff 0%, #6e40c9 100%);
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(82, 151, 255, 0.3);
+      animation: pulse 3s ease-in-out infinite;
+    }
+    .logo-icon svg {
+      width: 40px;
+      height: 40px;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 8px 24px rgba(82, 151, 255, 0.3); }
+      50% { box-shadow: 0 8px 36px rgba(82, 151, 255, 0.5); }
+    }
+
+    .login-card h1 {
+      font-size: 1.5rem;
+      text-align: center;
+      margin-bottom: 6px;
+      color: #f0f6fc;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .login-card .subtitle {
+      text-align: center;
+      color: #8b949e;
+      font-size: 0.875rem;
+      margin-bottom: 32px;
+    }
+
+    /* Form */
+    .form-group {
+      margin-bottom: 22px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.75rem;
+      color: #8b949e;
+      margin-bottom: 8px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .input-wrapper {
+      position: relative;
+    }
+    .input-wrapper svg.input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: #c9d1d9;
+      pointer-events: none;
+      transition: color 0.2s;
+    }
+    .input-wrapper input {
+      width: 100%;
+      padding: 14px 14px 14px 44px;
+      background: rgba(13, 17, 23, 0.6);
+      border: 1px solid rgba(48, 54, 61, 0.8);
+      border-radius: 10px;
+      color: #f0f6fc;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      box-sizing: border-box;
+    }
+    .input-wrapper input::placeholder {
+      color: #484f58;
+    }
+    .input-wrapper input:focus {
+      outline: none;
+      border-color: #5297ff;
+      background: rgba(13, 17, 23, 0.9);
+      box-shadow: 0 0 0 3px rgba(82, 151, 255, 0.12);
+    }
+    .input-wrapper:focus-within svg.input-icon {
+      color: #5297ff;
+    }
+
+    /* Password visibility toggle */
+    .toggle-password {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #c9d1d9;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+    .toggle-password:hover { color: #f0f6fc; }
+    .toggle-password svg { width: 18px; height: 18px; }
+
+    /* Login button */
+    .login-btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #5297ff 0%, #4280e8 100%);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .login-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      transition: left 0.5s;
+    }
+    .login-btn:hover::before { left: 100%; }
+    .login-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(82, 151, 255, 0.35);
+    }
+    .login-btn:active {
+      transform: translateY(0);
+    }
+    .login-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Alert */
+    .alert {
+      background: rgba(248, 81, 73, 0.12);
+      border: 1px solid rgba(248, 81, 73, 0.3);
+      color: #ff6b62;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      margin-bottom: 22px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      animation: shake 0.4s ease-in-out;
+    }
+    .alert.show { display: flex; }
+    .alert svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    /* Footer */
+    .login-footer {
+      text-align: center;
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(48, 54, 61, 0.5);
+      font-size: 0.75rem;
+      color: #484f58;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .login-footer .dot {
+      width: 6px; height: 6px;
+      background: #4caf50;
+      border-radius: 50%;
+      display: inline-block;
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-gradient"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <div class="grid-overlay"></div>
+
+  <div class="login-wrapper">
+    <div class="login-card">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 5h16M4 12h16M4 19h10" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="18" cy="19" r="2.5" fill="#4caf50" stroke="white" stroke-width="1.5"/>
+          </svg>
+        </div>
+      </div>
+      <h1>Elastic Stack Monitoring</h1>
+      <p class="subtitle">Sign in to access the monitoring dashboard</p>
+
+      <div class="alert" id="loginAlert">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM7.25 4.75h1.5v4.5h-1.5v-4.5zm0 6h1.5v1.5h-1.5v-1.5z"/></svg>
+        <span id="alertText"></span>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <div class="input-wrapper">
+            <input type="text" id="username" name="username" placeholder="Enter your username" autocomplete="username" required />
+            <svg class="input-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 100-6 3 3 0 000 6zm0 2c-3.3 0-6 1.8-6 4v1h12v-1c0-2.2-2.7-4-6-4z"/></svg>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required />
+            <svg class="input-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M4 6V4.5a4 4 0 118 0V6h1a1 1 0 011 1v6a1 1 0 01-1 1H3a1 1 0 01-1-1V7a1 1 0 011-1h1zm2 0h4V4.5a2 2 0 10-4 0V6z"/></svg>
+            <button type="button" class="toggle-password" id="togglePassword" aria-label="Toggle password visibility">
+              <svg id="eyeIcon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3C4.5 3 1.7 5.1 0 8c1.7 2.9 4.5 5 8 5s6.3-2.1 8-5c-1.7-2.9-4.5-5-8-5zm0 8a3 3 0 110-6 3 3 0 010 6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="login-btn" id="loginBtn">
+          <span id="btnText">Sign In</span>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span class="dot"></span>
+        Elastic Stack Monitoring v1.0.0
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const token = localStorage.getItem('es_monitor_token');
+      if (token) {
+        window.location.href = '/';
+        return;
+      }
+
+      const form = document.getElementById('loginForm');
+      const alertEl = document.getElementById('loginAlert');
+      const alertText = document.getElementById('alertText');
+      const loginBtn = document.getElementById('loginBtn');
+      const btnText = document.getElementById('btnText');
+      const togglePassword = document.getElementById('togglePassword');
+      const passwordInput = document.getElementById('password');
+      const eyeIcon = document.getElementById('eyeIcon');
+
+      // Toggle password visibility
+      togglePassword.addEventListener('click', function() {
+        const isPassword = passwordInput.type === 'password';
+        passwordInput.type = isPassword ? 'text' : 'password';
+        eyeIcon.innerHTML = isPassword
+          ? '<path d="M8 3C4.5 3 1.7 5.1 0 8c1.7 2.9 4.5 5 8 5s6.3-2.1 8-5c-1.7-2.9-4.5-5-8-5zm0 8a3 3 0 110-6 3 3 0 010 6zm0-4.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>'
+          : '<path d="M8 3C4.5 3 1.7 5.1 0 8c1.7 2.9 4.5 5 8 5s6.3-2.1 8-5c-1.7-2.9-4.5-5-8-5zm0 8a3 3 0 110-6 3 3 0 010 6zm0-4.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>';
+      });
+
+      function showAlert(msg) {
+        alertText.textContent = msg;
+        alertEl.classList.remove('show');
+        // Force reflow to restart animation
+        void alertEl.offsetWidth;
+        alertEl.classList.add('show');
+      }
+
+      function hideAlert() {
+        alertEl.classList.remove('show');
+      }
+
+      form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        hideAlert();
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+
+        if (!username || !password) {
+          showAlert('Please enter both username and password.');
+          return;
+        }
+
+        loginBtn.disabled = true;
+        btnText.innerHTML = '<span class="spinner"></span>Signing in...';
+
+        try {
+          const resp = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await resp.json();
+
+          if (resp.ok && data.access_token) {
+            localStorage.setItem('es_monitor_token', data.access_token);
+            localStorage.setItem('es_monitor_user', data.username || username);
+            btnText.innerHTML = '<span class="spinner"></span>Success! Redirecting...';
+            window.location.href = '/';
+          } else {
+            showAlert(data.detail || data.message || 'Login failed. Check your credentials.');
+            loginBtn.disabled = false;
+            btnText.textContent = 'Sign In';
+          }
+        } catch (err) {
+          showAlert('Connection error. Please try again.');
+          loginBtn.disabled = false;
+          btnText.textContent = 'Sign In';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

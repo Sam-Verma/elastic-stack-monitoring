@@ -1,0 +1,47 @@
+# Docker Compose configuration for Elastic Stack Monitoring
+# --------------------------------------------------------------------------
+# Usage:
+#   1. Copy .env.example to .env and edit values
+#   2. docker compose up -d --build
+#   3. Open http://localhost:8000/docs
+# --------------------------------------------------------------------------
+services:
+  elastic-stack-monitoring:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: elastic-stack-monitoring:latest
+    container_name: elastic-stack-monitoring
+    restart: unless-stopped
+    ports:
+      - "8484:8000"
+    env_file:
+      - .env
+    environment:
+      # Override ES URL so the container can reach the host's Elasticsearch
+      # when running ES outside of Docker. Adjust as needed.
+      - ELASTICSEARCH_URL=${ELASTICSEARCH_URL:-http://host.docker.internal:9200}
+      # Override cert paths to match the in-container mount point below
+      - ELASTICSEARCH_CA_CERTS=/app/certs/ca/ca_chain.crt
+      - ELASTICSEARCH_CLIENT_CERT=/app/certs/dashboard.crt
+      - ELASTICSEARCH_CLIENT_KEY=/app/certs/dashboard.key
+    volumes:
+      # Mount TLS certificates read-only into the container
+      - ./certs:/app/certs:ro
+      # Persist SQLite metrics database (for trend charts) across restarts
+      - ./data:/app/data
+    extra_hosts:
+      # Linux fallback — lets host.docker.internal resolve to the Docker host
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - monitoring-net
+
+networks:
+  monitoring-net:
+    driver: bridge

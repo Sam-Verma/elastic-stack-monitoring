@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elastic Stack Monitoring Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="alternate icon" href="/favicon.ico" />
+  <script>
+    // Apply saved/system theme before first paint to avoid a flash of the wrong theme.
+    (function () {
+      try {
+        var t = localStorage.getItem("es_theme");
+        if (!t) {
+          t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) { }
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=13" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+  <!-- =========================== SIDEBAR =========================== -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">ES</div>
+      <div>
+        <div class="sidebar-title">Elastic Stack</div>
+        <div class="sidebar-subtitle">Monitoring Dashboard</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <div class="nav-section-label">Monitoring</div>
+      <button class="nav-item active" data-section="overview">
+        <span class="nav-icon">📊</span> <span class="nav-text">Overview</span>
+      </button>
+      <button class="nav-item" data-section="cluster">
+        <span class="nav-icon">🌐</span> <span class="nav-text">Cluster</span>
+        <span class="nav-badge" id="navClusterBadge" style="display:none">!</span>
+      </button>
+      <button class="nav-item" data-section="nodes">
+        <span class="nav-icon">🖥️</span> <span class="nav-text">Nodes</span>
+        <span class="nav-badge" id="navNodesBadge">0</span>
+      </button>
+      <button class="nav-item" data-section="indices">
+        <span class="nav-icon">📁</span> <span class="nav-text">Indices</span>
+        <span class="nav-badge" id="navIndicesBadge">0</span>
+      </button>
+      <button class="nav-item" data-section="shards">
+        <span class="nav-icon">🧩</span> <span class="nav-text">Shards</span>
+        <span class="nav-badge" id="navShardsBadge">0</span>
+      </button>
+      <button class="nav-item" data-section="jvm">
+        <span class="nav-icon">☕</span> <span class="nav-text">JVM</span>
+      </button>
+      <div class="nav-section-label">Management</div>
+      <button class="nav-item" data-section="tasks">
+        <span class="nav-icon">⚙️</span> <span class="nav-text">Tasks</span>
+        <span class="nav-badge" id="navTasksBadge">0</span>
+      </button>
+      <button class="nav-item" data-section="snapshots">
+        <span class="nav-icon">💾</span> <span class="nav-text">Snapshots</span>
+      </button>
+      <button class="nav-item" data-section="cat">
+        <span class="nav-icon">📋</span> <span class="nav-text">Cat API</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="cluster-status-mini">
+        <span class="status-dot gray" id="sidebarStatusDot"></span>
+        <span class="sidebar-footer-text" id="sidebarStatusText">Connecting…</span>
+      </div>
+      <div class="mt-2 sidebar-footer-text" id="sidebarClusterName" style="font-size:10px;color:var(--text-tertiary)">—</div>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle" title="Collapse sidebar">‹</button>
+  </aside>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- =========================== MAIN CONTENT =========================== -->
+  <div class="main-content">
+    <!-- Connection banner -->
+    <div class="connection-banner" id="connectionBanner">
+      <span>⚠️</span>
+      <span id="connectionBannerText"></span>
+    </div>
+
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="hamburger" id="hamburgerBtn" title="Toggle menu">☰</button>
+        <span class="topbar-title" id="topbarTitle">Overview</span>
+        <span class="status-badge gray" id="topbarStatusBadge">
+          <span class="status-dot gray"></span> Unknown
+        </span>
+      </div>
+      <div class="topbar-right">
+        <span class="last-refreshed" id="lastRefreshed">—</span>
+        <div class="refresh-control">
+          <span class="pulse" id="refreshIndicator">●</span>
+          <label for="refreshInterval">Auto-refresh:</label>
+          <select id="refreshInterval">
+            <option value="0">Off</option>
+            <option value="5">5s</option>
+            <option value="10" selected>10s</option>
+            <option value="30">30s</option>
+            <option value="60">1m</option>
+            <option value="300">5m</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="refreshBtn">
+          <span class="icon">↻</span> Refresh
+        </button>
+        <button class="btn" id="themeToggleBtn" title="Toggle theme">
+          <span class="icon" id="themeToggleIcon">☀</span>
+        </button>
+        <button class="btn" id="settingsBtn" title="Settings">
+          <span class="icon">⚙</span>
+        </button>
+        <div class="user-info">
+          <span class="user-name" id="currentUser">user</span>
+          <button class="btn btn-sm btn-danger" id="logoutBtn" title="Logout">
+            <span class="icon">⏻</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Content area -->
+    <main class="content-area">
+
+      <!-- =================== OVERVIEW SECTION =================== -->
+      <section class="page-section active" id="section-overview">
+        <div class="page-header">
+          <h1 class="page-title">Cluster Overview</h1>
+          <p class="page-description">High-level health and performance metrics for your Elasticsearch cluster.</p>
+        </div>
+
+        <!-- Key metrics -->
+        <div class="grid grid-cols-6 mb-4" id="overviewMetrics">
+          <div class="metric-card" id="metricClusterStatus">
+            <span class="metric-icon">🌐</span>
+            <div class="metric-label">Cluster Status</div>
+            <div class="metric-value" id="ovStatus">—</div>
+            <div class="metric-sub" id="ovClusterName">—</div>
+          </div>
+          <div class="metric-card green">
+            <span class="metric-icon">🖥️</span>
+            <div class="metric-label">Nodes</div>
+            <div class="metric-value" id="ovNodeCount">—</div>
+            <div class="metric-sub" id="ovDataNodes">— data nodes</div>
+          </div>
+          <div class="metric-card purple">
+            <span class="metric-icon">📁</span>
+            <div class="metric-label">Indices</div>
+            <div class="metric-value" id="ovIndexCount">—</div>
+            <div class="metric-sub" id="ovShardCount">— shards</div>
+          </div>
+          <div class="metric-card cyan">
+            <span class="metric-icon">📄</span>
+            <div class="metric-label">Documents</div>
+            <div class="metric-value" id="ovDocCount">—</div>
+            <div class="metric-sub" id="ovStoreSize">—</div>
+          </div>
+          <div class="metric-card orange">
+            <span class="metric-icon">💾</span>
+            <div class="metric-label">Disk Usage</div>
+            <div class="metric-value" id="ovDiskUsed">—</div>
+            <div class="metric-sub" id="ovDiskTotal">—</div>
+          </div>
+          <div class="metric-card" id="metricPendingTasks">
+            <span class="metric-icon">⏳</span>
+            <div class="metric-label">Pending Tasks</div>
+            <div class="metric-value" id="ovPendingTasks">—</div>
+            <div class="metric-sub" id="ovUnassignedShards">— unassigned</div>
+          </div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="grid grid-cols-2 mb-4">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Cluster Health Summary</span>
+            </div>
+            <div class="card-body">
+              <div class="grid grid-cols-3" id="healthSummaryGrid">
+                <div>
+                  <div class="metric-label">Active Shards</div>
+                  <div class="metric-value text-green" id="hsActive">—</div>
+                </div>
+                <div>
+                  <div class="metric-label">Relocating</div>
+                  <div class="metric-value text-yellow" id="hsRelocating">—</div>
+                </div>
+                <div>
+                  <div class="metric-label">Initializing</div>
+                  <div class="metric-value text-yellow" id="hsInitializing">—</div>
+                </div>
+                <div class="mt-3">
+                  <div class="metric-label">Active Primary</div>
+                  <div class="metric-value" id="hsActivePrimary">—</div>
+                </div>
+                <div class="mt-3">
+                  <div class="metric-label">Unassigned</div>
+                  <div class="metric-value text-red" id="hsUnassigned">—</div>
+                </div>
+                <div class="mt-3">
+                  <div class="metric-label">Active %</div>
+                  <div class="metric-value" id="hsActivePercent">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Documents & Storage Trend</span>
+            </div>
+            <div class="chart-container" id="trendChartContainer">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cluster info -->
+        <div class="grid grid-cols-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Cluster Information</span>
+            </div>
+            <div class="card-body" id="clusterInfoBody">
+              <div class="loading-spinner"><div class="spinner"></div><span>Loading…</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Nodes Summary</span>
+              <button class="btn btn-sm" onclick="Dashboard.switchSection('nodes')">View All →</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrapper">
+                <table id="overviewNodesTable">
+                  <thead>
+                    <tr>
+                      <th>Name</th><th>Role</th><th>Heap %</th><th>CPU %</th><th>Disk %</th><th>Load</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overviewNodesTbody">
+                    <tr><td colspan="6" class="text-center text-tertiary">Loading…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== CLUSTER SECTION =================== -->
+      <section class="page-section" id="section-cluster">
+        <div class="page-header">
+          <h1 class="page-title">Cluster</h1>
+          <p class="page-description">Detailed cluster health, stats, settings, and pending tasks.</p>
+        </div>
+
+        <div class="grid grid-cols-4 mb-4">
+          <div class="metric-card green">
+            <span class="metric-icon">🏷️</span>
+            <div class="metric-label">Cluster Name</div>
+            <div class="metric-value text-md" id="clName">—</div>
+          </div>
+          <div class="metric-card">
+            <span class="metric-icon">🚦</span>
+            <div class="metric-label">Status</div>
+            <div class="metric-value" id="clStatus">—</div>
+          </div>
+          <div class="metric-card purple">
+            <span class="metric-icon">🔢</span>
+            <div class="metric-label">Version</div>
+            <div class="metric-value text-md" id="clVersion">—</div>
+          </div>
+          <div class="metric-card cyan">
+            <span class="metric-icon">🔑</span>
+            <div class="metric-label">UUID</div>
+            <div class="metric-value text-sm text-mono" id="clUuid">—</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 mb-4">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Shard Allocation</span>
+            </div>
+            <div class="chart-container" id="shardAllocationChartContainer">
+              <canvas id="shardAllocationChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Cluster Stats</span>
+            </div>
+            <div class="card-body" id="clusterStatsBody">
+              <div class="loading-spinner"><div class="spinner"></div><span>Loading…</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Pending Tasks</span>
+            <span class="tag" id="pendingTasksCount">0</span>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Insert Order</th><th>Priority</th><th>Source</th><th>Time in Queue</th></tr>
+              </thead>
+              <tbody id="pendingTasksTbody">
+                <tr><td colspan="5" class="text-center text-tertiary">No pending tasks</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Allocation Explain</span>
+            <button class="btn btn-sm" id="loadAllocationBtn">Load</button>
+          </div>
+          <div class="card-body">
+            <div class="json-viewer" id="allocationExplainViewer">Click "Load" to fetch allocation explanation.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== NODES SECTION =================== -->
+      <section class="page-section" id="section-nodes">
+        <div class="page-header">
+          <h1 class="page-title">Nodes</h1>
+          <p class="page-description">Detailed information about each node in the cluster.</p>
+        </div>
+
+        <div class="grid grid-cols-4 mb-4">
+          <div class="metric-card green">
+            <span class="metric-icon">🖥️</span>
+            <div class="metric-label">Total Nodes</div>
+            <div class="metric-value" id="ndTotal">—</div>
+          </div>
+          <div class="metric-card cyan">
+            <span class="metric-icon">💿</span>
+            <div class="metric-label">Data Nodes</div>
+            <div class="metric-value" id="ndData">—</div>
+          </div>
+          <div class="metric-card purple">
+            <span class="metric-icon">👑</span>
+            <div class="metric-label">Master Eligible</div>
+            <div class="metric-value" id="ndMaster">—</div>
+          </div>
+          <div class="metric-card orange">
+            <span class="metric-icon">🔀</span>
+            <div class="metric-label">Coordinating</div>
+            <div class="metric-value" id="ndCoord">—</div>
+          </div>
+        </div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">CPU Usage by Node</span>
+          </div>
+          <div class="chart-container" id="nodeCpuChartContainer">
+            <canvas id="nodeCpuChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Heap Memory Usage by Node</span>
+          </div>
+          <div class="chart-container" id="nodeHeapChartContainer">
+            <canvas id="nodeHeapChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Node Details</span>
+          </div>
+          <div class="toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="nodeSearch" placeholder="Filter nodes…" />
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table id="nodesTable">
+              <thead>
+                <tr>
+                  <th>Name</th><th>Host</th><th>Role</th><th>Heap Used</th>
+                  <th>CPU</th><th>Load (1m)</th><th>Disk Used</th><th>Uptime</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="nodesTbody">
+                <tr><td colspan="9" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== INDICES SECTION =================== -->
+      <section class="page-section" id="section-indices">
+        <div class="page-header">
+          <h1 class="page-title">Indices</h1>
+          <p class="page-description">Browse and analyze all indices in the cluster.</p>
+        </div>
+
+        <div class="grid grid-cols-4 mb-4">
+          <div class="metric-card green">
+            <div class="metric-label">Total Indices</div>
+            <div class="metric-value" id="ixTotal">—</div>
+          </div>
+          <div class="metric-card cyan">
+            <div class="metric-label">Total Docs</div>
+            <div class="metric-value" id="ixDocs">—</div>
+          </div>
+          <div class="metric-card purple">
+            <div class="metric-label">Total Size</div>
+            <div class="metric-value" id="ixSize">—</div>
+          </div>
+          <div class="metric-card orange">
+            <div class="metric-label">Total Shards</div>
+            <div class="metric-value" id="ixShards">—</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 mb-4">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Top 10 Indices by Document Count</span>
+            </div>
+            <div class="chart-container" id="topIndicesChartContainer">
+              <canvas id="topIndicesChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Top 10 Indices by Storage Size</span>
+            </div>
+            <div class="chart-container" id="topIndicesSizeChartContainer">
+              <canvas id="topIndicesSizeChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">All Indices</span>
+          </div>
+          <div class="toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="indexSearch" placeholder="Filter indices…" />
+            </div>
+            <select class="filter-select" id="indexHealthFilter">
+              <option value="">All Health</option>
+              <option value="green">Green</option>
+              <option value="yellow">Yellow</option>
+              <option value="red">Red</option>
+            </select>
+          </div>
+          <div class="table-wrapper">
+            <table id="indicesTable">
+              <thead>
+                <tr>
+                  <th>Index</th><th>Health</th><th>Status</th><th>Docs</th>
+                  <th>Size</th><th>Shards</th><th>Primaries</th><th>Replicas</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="indicesTbody">
+                <tr><td colspan="9" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== SHARDS SECTION =================== -->
+      <section class="page-section" id="section-shards">
+        <div class="page-header">
+          <h1 class="page-title">Shards</h1>
+          <p class="page-description">Monitor shard distribution, allocation, and recovery.</p>
+        </div>
+
+        <div class="grid grid-cols-6 mb-4">
+          <div class="metric-card green">
+            <span class="metric-icon">✅</span>
+            <div class="metric-label">Started</div>
+            <div class="metric-value" id="shStarted">—</div>
+          </div>
+          <div class="metric-card yellow">
+            <span class="metric-icon">🔄</span>
+            <div class="metric-label">Relocating</div>
+            <div class="metric-value" id="shRelocating">—</div>
+          </div>
+          <div class="metric-card yellow">
+            <span class="metric-icon">⏳</span>
+            <div class="metric-label">Initializing</div>
+            <div class="metric-value" id="shInitializing">—</div>
+          </div>
+          <div class="metric-card red">
+            <span class="metric-icon">⚠️</span>
+            <div class="metric-label">Unassigned</div>
+            <div class="metric-value" id="shUnassigned">—</div>
+          </div>
+          <div class="metric-card cyan">
+            <span class="metric-icon">🧩</span>
+            <div class="metric-label">Total Shards</div>
+            <div class="metric-value" id="shTotal">—</div>
+          </div>
+          <div class="metric-card purple">
+            <span class="metric-icon">📦</span>
+            <div class="metric-label">Primaries</div>
+            <div class="metric-value" id="shPrimaries">—</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 mb-4">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Shard State Distribution</span>
+            </div>
+            <div class="chart-container" id="shardStateChartContainer">
+              <canvas id="shardStateChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Disk Allocation per Node</span>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Node</th><th>Shards</th><th>Disk Used</th><th>Disk Avail</th><th>Usage</th></tr>
+                </thead>
+                <tbody id="allocationTbody">
+                  <tr><td colspan="5" class="text-center text-tertiary">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Unassigned Shards</span>
+            <span class="tag red" id="unassignedCount">0</span>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Index</th><th>Shard</th><th>Primary/Replica</th><th>State</th><th>Unassigned Reason</th></tr>
+              </thead>
+              <tbody id="unassignedTbody">
+                <tr><td colspan="5" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">All Shards</span>
+          </div>
+          <div class="toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="shardSearch" placeholder="Filter shards…" />
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table id="shardsTable">
+              <thead>
+                <tr>
+                  <th>Index</th><th>Shard</th><th>Primary/Replica</th><th>State</th>
+                  <th>Node</th><th>Docs</th><th>Store</th>
+                </tr>
+              </thead>
+              <tbody id="shardsTbody">
+                <tr><td colspan="7" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== JVM SECTION =================== -->
+      <section class="page-section" id="section-jvm">
+        <div class="page-header">
+          <h1 class="page-title">JVM Monitoring</h1>
+          <p class="page-description">Java Virtual Machine memory, garbage collection, and thread metrics.</p>
+        </div>
+
+        <div class="toolbar mb-4">
+          <label class="text-secondary text-sm">Node:</label>
+          <select class="filter-select" id="jvmNodeSelect">
+            <option value="">All Nodes</option>
+          </select>
+        </div>
+
+        <!-- Heap Memory Trend (time-series) -->
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Heap Memory Trend</span>
+            <div class="flex gap-2" style="align-items:center">
+              <select class="filter-select" id="jvmTrendRange" style="min-width:90px">
+                <option value="1h">Last 1h</option>
+                <option value="6h">Last 6h</option>
+                <option value="24h" selected>Last 24h</option>
+                <option value="7d">Last 7d</option>
+                <option value="30d">Last 30d</option>
+                <option value="all">All</option>
+              </select>
+              <select class="filter-select" id="jvmTrendInterval" style="min-width:90px">
+                <option value="minute">Per Minute</option>
+                <option value="hour" selected>Per Hour</option>
+                <option value="day">Per Day</option>
+              </select>
+              <select class="filter-select" id="jvmTrendNode" style="min-width:120px">
+                <option value="">All Nodes</option>
+              </select>
+              <button class="btn btn-sm btn-primary" id="jvmTrendRefresh">↻</button>
+            </div>
+          </div>
+          <div class="chart-container" id="jvmHeapTrendChartContainer" style="height:340px">
+            <canvas id="jvmHeapTrendChart"></canvas>
+          </div>
+          <div class="card-body" style="padding-top:0">
+            <div class="text-tertiary text-sm" id="jvmTrendMeta">No historical data yet. Data is collected every 60s.</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 mb-4">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Heap Memory Usage (%)</span>
+            </div>
+            <div class="chart-container" id="jvmHeapChartContainer">
+              <canvas id="jvmHeapChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Heap Memory (Bytes)</span>
+            </div>
+            <div class="chart-container" id="jvmHeapBytesChartContainer">
+              <canvas id="jvmHeapBytesChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 mb-4">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">GC Collections</span>
+            </div>
+            <div class="chart-container" id="jvmGcChartContainer">
+              <canvas id="jvmGcChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Thread Count</span>
+            </div>
+            <div class="chart-container" id="jvmThreadsChartContainer">
+              <canvas id="jvmThreadsChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">JVM Details per Node</span>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Node</th><th>Heap Used</th><th>Heap Max</th><th>Heap %</th>
+                  <th>Non-Heap</th><th>Threads</th><th>Uptime</th><th>GC Old Count</th><th>GC Old Time</th>
+                </tr>
+              </thead>
+              <tbody id="jvmTbody">
+                <tr><td colspan="9" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== TASKS SECTION =================== -->
+      <section class="page-section" id="section-tasks">
+        <div class="page-header">
+          <h1 class="page-title">Tasks</h1>
+          <p class="page-description">Running tasks across the cluster. You can cancel long-running tasks.</p>
+        </div>
+
+        <div class="grid grid-cols-4 mb-4">
+          <div class="metric-card green">
+            <div class="metric-label">Total Tasks</div>
+            <div class="metric-value" id="tkTotal">—</div>
+          </div>
+          <div class="metric-card cyan">
+            <div class="metric-label">Running</div>
+            <div class="metric-value" id="tkRunning">—</div>
+          </div>
+          <div class="metric-card purple">
+            <div class="metric-label">Nodes w/ Tasks</div>
+            <div class="metric-value" id="tkNodes">—</div>
+          </div>
+          <div class="metric-card orange">
+            <div class="metric-label">Longest Running</div>
+            <div class="metric-value" id="tkLongest">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Running Tasks</span>
+            <button class="btn btn-sm btn-primary" id="refreshTasksBtn">↻ Refresh</button>
+          </div>
+          <div class="toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="taskSearch" placeholder="Filter tasks…" />
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table id="tasksTable">
+              <thead>
+                <tr>
+                  <th>Action</th><th>Node</th><th>Task ID</th><th>Running Time</th>
+                  <th>Description</th><th>Start Time</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tasksTbody">
+                <tr><td colspan="7" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== SNAPSHOTS SECTION =================== -->
+      <section class="page-section" id="section-snapshots">
+        <div class="page-header">
+          <h1 class="page-title">Snapshots & Repositories</h1>
+          <p class="page-description">Backup snapshots, repository management, and index templates.</p>
+        </div>
+
+        <div class="grid grid-cols-6 mb-4">
+          <div class="metric-card green">
+            <span class="metric-icon">📦</span>
+            <div class="metric-label">Repositories</div>
+            <div class="metric-value" id="snRepos">—</div>
+          </div>
+          <div class="metric-card cyan">
+            <span class="metric-icon">📸</span>
+            <div class="metric-label">Total Snapshots</div>
+            <div class="metric-value" id="snTotal">—</div>
+          </div>
+          <div class="metric-card purple">
+            <span class="metric-icon">✅</span>
+            <div class="metric-label">Successful</div>
+            <div class="metric-value" id="snSuccess">—</div>
+          </div>
+          <div class="metric-card red">
+            <span class="metric-icon">❌</span>
+            <div class="metric-label">Failed</div>
+            <div class="metric-value" id="snFailed">—</div>
+          </div>
+          <div class="metric-card yellow">
+            <span class="metric-icon">🔄</span>
+            <div class="metric-label">In-Progress</div>
+            <div class="metric-value" id="snInProgress">—</div>
+          </div>
+          <div class="metric-card orange">
+            <span class="metric-icon">📊</span>
+            <div class="metric-label">Total Backup Size</div>
+            <div class="metric-value" id="snTotalSize">—</div>
+          </div>
+        </div>
+
+        <!-- In-Progress Snapshot Status -->
+        <div class="card mb-4" id="snapshotStatusCard" style="display:none">
+          <div class="card-header">
+            <span class="card-title">In-Progress Snapshots</span>
+          </div>
+          <div id="snapshotStatusContent" class="card-body"></div>
+        </div>
+
+        <!-- Repositories -->
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Repositories</span>
+            <button class="btn btn-sm btn-primary" onclick="Dashboard.showCreateRepoModal()">+ Create Repository</button>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Repository</th><th>Type</th><th>UUID</th><th>Location</th><th>Settings</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="reposTbody">
+                <tr><td colspan="6" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Snapshots -->
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Snapshots</span>
+            <div class="card-header-actions">
+              <input type="text" class="form-input search-input" placeholder="Filter snapshots…" oninput="Dashboard.filterSnapshots(this.value)">
+              <button class="btn btn-sm btn-primary" onclick="Dashboard.showCreateSnapshotModal()">+ Create Snapshot</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Snapshot</th><th>Repository</th><th>State</th><th>Version</th><th>Indices</th>
+                  <th>Data Streams</th><th>Shards</th><th>Start Time</th><th>Duration</th><th>Size</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="snapshotsTbody">
+                <tr><td colspan="11" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Index Templates -->
+        <div class="card mb-4">
+          <div class="card-header">
+            <span class="card-title">Index Templates (Composable)</span>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Template Name</th><th>Index Patterns</th><th>Priority</th></tr>
+              </thead>
+              <tbody id="indexTemplatesTbody">
+                <tr><td colspan="3" class="text-center text-tertiary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Component & Legacy Templates -->
+        <div class="grid grid-cols-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Component Templates</span>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Template Name</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="componentTemplatesTbody">
+                  <tr><td colspan="2" class="text-center text-tertiary">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Legacy Templates (v1)</span>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Template Name</th><th>Index Patterns</th><th>Order</th></tr>
+                </thead>
+                <tbody id="legacyTemplatesTbody">
+                  <tr><td colspan="3" class="text-center text-tertiary">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== CAT API SECTION =================== -->
+      <section class="page-section" id="section-cat">
+        <div class="page-header">
+          <h1 class="page-title">Cat API</h1>
+          <p class="page-description">Compact tabular views of cluster internals — an interactive explorer for the Elasticsearch _cat/* API. Click a tab to load a view, filter rows with the search box, and click any row for the full JSON detail.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="catTitle">Cat API</span>
+            <div class="card-header-actions">
+              <input type="text" class="form-input search-input" id="catSearch" placeholder="Filter rows…" />
+              <button class="btn btn-sm btn-primary" id="refreshCatBtn">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="cat-tabs" id="catTabs"></div>
+          <div class="table-wrapper">
+            <table id="catTable">
+              <thead id="catThead"></thead>
+              <tbody id="catTbody">
+                <tr><td class="text-center text-tertiary">Select a view…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- =========================== MODAL =========================== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">Detail</span>
+      <button class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer" id="modalFooter"></div>
+  </div>
+</div>
+
+<!-- =========================== TOAST CONTAINER =========================== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="/static/js/dashboard.js?v=9"></script>
+</body>
+</html>

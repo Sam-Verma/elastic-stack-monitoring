@@ -1,0 +1,1 @@
+"""Elastic Stack Monitoring FastAPI application."""
